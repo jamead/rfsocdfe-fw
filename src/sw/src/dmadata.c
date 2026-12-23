@@ -20,7 +20,11 @@ extern u32 soft_trig_cnt;
 
 
 
-
+#define NSAMPLES_PER_CHANNEL 6000000U // 50k turns with 120 samples per turn
+#define NUM_CHANNELS         4U
+#define SAMPLES_PER_GROUP    12U
+#define WORDS_PER_GROUP      (SAMPLES_PER_GROUP / 2U)
+#define ADC_DMA_BYTES        (NSAMPLES_PER_CHANNEL * NUM_CHANNELS * 2U)
 
 
 
@@ -39,7 +43,7 @@ void dma_arm() {
 
 	//Read the DMA length registers, just so we can print them
 	adclen = Xil_In32(XPAR_M_AXI_BASEADDR + DMA_ADCBURSTLEN_REG);
-    adclen = 1966100*2;
+    //adclen = 1966100*2;
 
 	xil_printf("Arming DMA...   DMA ADC Length = %d\r\n",adclen);
 
@@ -67,7 +71,7 @@ void dma_arm() {
 
 	//Write the S2MM transfer length (must be written last (PG021 p72)
     //length is in bytes, for adc: 4 adc channels * 2bytes/sample
-	Xil_Out32(XPAR_AXI_DMA_0_BASEADDR + S2MM_LEN, (adclen+16) * 4 * 2);
+	Xil_Out32(XPAR_AXI_DMA_0_BASEADDR + S2MM_LEN, ADC_DMA_BYTES);
 
 
 
@@ -111,10 +115,8 @@ void dma_arm() {
  * DMA cache invalidation.
  *******************************************************/
 
-#define NSAMPLES_PER_CHANNEL 1966080U //8192 turns     240000U * 4
-#define NUM_CHANNELS         4U
-#define SAMPLES_PER_GROUP    12U
-#define WORDS_PER_GROUP      (SAMPLES_PER_GROUP / 2U)
+//#define NSAMPLES_PER_CHANNEL  1966080U //8192 turns     240000U * 4
+
 
 void process_ADC_dma(adcmsg_t *adcmsg, u32 nsamples)
 {
@@ -201,7 +203,7 @@ void process_ADC_dma(adcmsg_t *adcmsg, u32 nsamples)
         }
     }
 
-    xil_printf("Sending DMA data...\r\n");
+    xil_printf("Sending DMA data...Num Bytes: %d\r\n",bytes_per_channel);
 
     psc_send(the_server, 70, bytes_per_channel, adc_ch0);
     psc_send(the_server, 71, bytes_per_channel, adc_ch1);
@@ -214,7 +216,7 @@ void process_ADC_dma(adcmsg_t *adcmsg, u32 nsamples)
      * Convert network-order samples back to signed
      * host-order values for console output.
      */
-    print_samples = (nsamples < 96U) ? nsamples : 96U;
+/*    print_samples = (nsamples < 96U) ? nsamples : 96U;
 
     for (channel = 0U; channel < NUM_CHANNELS; channel++) {
 
@@ -239,6 +241,7 @@ void process_ADC_dma(adcmsg_t *adcmsg, u32 nsamples)
     }
 
     xil_printf("\r\n");
+*/
 }
 
 
@@ -286,9 +289,9 @@ static void dmadata_push(void *unused)
 
             //xil_printf("\nTrig Num: %d\r\n", trignum);
             //prevtrignum = trignum;
-            vTaskDelay(pdMS_TO_TICKS(100));
+            vTaskDelay(pdMS_TO_TICKS(200));
             // Invalidate caches to see fresh DMA data
-            Xil_DCacheInvalidateRange(ADC_DMA_DATA, ADC_DMA_MAX_LEN * sizeof(adcmsg_t));
+            Xil_DCacheInvalidateRange(ADC_DMA_DATA, ADC_DMA_BYTES);
 
 
             // get the DMA lengths
@@ -296,8 +299,7 @@ static void dmadata_push(void *unused)
 
 
             // Process DMA data into adcmsg array
-            process_ADC_dma(adcmsg, 1966080);
-
+            process_ADC_dma(adcmsg, NSAMPLES_PER_CHANNEL);    //100k turns
 
             // Clear DMA Trigger Latch, allows for next trigger
             //Xil_Out32(XPAR_M_AXI_BASEADDR + DMA_TXTOIOC_DONE_REG, 1);

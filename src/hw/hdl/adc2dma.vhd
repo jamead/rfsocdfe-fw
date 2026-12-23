@@ -62,9 +62,9 @@ entity adc2dma is
 end entity adc2dma;
 
 architecture rtl of adc2dma is
-  constant CAPTURE_CLOCKS : positive := 20;
+  constant CAPTURE_CLOCKS : positive := 10;
   constant TURN_CLOCKS    : positive := 1100;
-  constant NUM_BURSTS     : positive := 10000;
+  constant NUM_BURSTS     : positive := 50000;
 
   component axis_adc_fifo is
     port (

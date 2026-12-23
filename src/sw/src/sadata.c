@@ -71,7 +71,7 @@ static void sadata_push(void *unused)
         //msg.ypos_nm = htonl(Xil_In32(XPAR_M_AXI_BASEADDR + SA_YPOS_REG));
 
 
-        psc_send(the_server, 31, sizeof(msg), &msg);
+        //psc_send(the_server, 31, sizeof(msg), &msg);
     }
 }
 
